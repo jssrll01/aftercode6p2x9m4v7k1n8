@@ -1,8 +1,7 @@
 .hero-type { position: relative; display: flex; justify-content: center; margin: 4px auto 14px; isolation: isolate; }
 .hero-type::before { content: ''; position: absolute; inset: -30px -10%; z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse at center, rgba(0,255,0,.13), transparent 65%); }
-.hero-type::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,.30) 0 1px, transparent 1px 3px); }
+.hero-type::after { content: none; }
 .hero-type svg { display: block; overflow: visible; }
 .ht-b { transform-box: fill-box; transform-origin: center; }
 .ht-reveal .ht-b { opacity: 0; animation: htIn .55s cubic-bezier(.2,.8,.2,1) forwards; }
