@@ -481,7 +481,7 @@ function AppFallback() {
           </button>
         )}
         <div className="brand">
-          <span className="logo"><Icon name="code" /></span>
+          <span className="logo" style={{ background: 'none', boxShadow: 'none', overflow: 'hidden' }}><img src="/icon.svg" alt="" style={{ width: '100%', height: '100%', display: 'block', borderRadius: 'inherit' }} /></span>
           <span className="brand-name">AfterCode</span>
         </div>
         <div className="toolbar">
