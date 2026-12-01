@@ -1,0 +1,18 @@
+.hero-type { position: relative; display: flex; justify-content: center; margin: 4px auto 14px; isolation: isolate; }
+.hero-type::before { content: ''; position: absolute; inset: -30px -10%; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(0,255,0,.13), transparent 65%); }
+.hero-type::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.30) 0 1px, transparent 1px 3px); }
+.hero-type svg { display: block; overflow: visible; }
+.ht-b { transform-box: fill-box; transform-origin: center; }
+.ht-reveal .ht-b { opacity: 0; animation: htIn .55s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes htIn { 0% { opacity: 0; transform: scale(.4); } 60% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+.ht-flicker { animation: htFlick 6s infinite 2s; }
+@keyframes htFlick { 0%, 91%, 100% { opacity: 1; } 92% { opacity: .8; } 93% { opacity: 1; } 96% { opacity: .9; } 97% { opacity: 1; } }
+.ht-glitch svg { animation: htGlitch 7s infinite 3s; }
+@keyframes htGlitch { 0%, 94%, 100% { transform: none; } 95% { transform: translate(-2px,0) skewX(-2deg); }
+  96% { transform: translate(2px,0); } 97% { transform: translate(-1px,0) skewX(1deg); } 98% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-type, .hero-type svg { animation: none; }
+  .ht-reveal .ht-b { animation: none; opacity: 1; }
+}
