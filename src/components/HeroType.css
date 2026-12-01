@@ -16,9 +16,3 @@
   .hero-type, .hero-type svg { animation: none; }
   .ht-reveal .ht-b { animation: none; opacity: 1; }
 }
-:root[data-theme='light'] .hero-type rect[fill="#00ff00"] { fill: #00a83a; }
-:root[data-theme='light'] .hero-type rect[stroke="#008f00"] { stroke: #005f20; }
-:root[data-theme='light'] .hero-type rect[stroke-opacity="0.7"] { stroke: #00a83a; stroke-opacity: .22; }
-:root[data-theme='light'] .hero-type svg { filter: drop-shadow(0 0 4px rgba(0,168,58,.8)) drop-shadow(0 0 14px rgba(0,168,58,.45)) !important; }
-:root[data-theme='light'] .hero-type::before { background: radial-gradient(ellipse at center, rgba(0,168,58,.13), transparent 65%); }
-:root[data-theme='light'] .hero-type::after { mix-blend-mode: normal; background: repeating-linear-gradient(0deg, rgba(255,255,255,.28) 0 1px, transparent 1px 3px); }
