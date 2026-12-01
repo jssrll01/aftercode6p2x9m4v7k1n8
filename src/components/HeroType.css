@@ -16,3 +16,8 @@
   .hero-type, .hero-type svg { animation: none; }
   .ht-reveal .ht-b { animation: none; opacity: 1; }
 }
+:root[data-theme='light'] .hero-type rect[fill="#00ff00"] { fill: #0a7d2c; }
+:root[data-theme='light'] .hero-type rect[stroke="#008f00"] { stroke: #04401a; }
+:root[data-theme='light'] .hero-type svg { filter: drop-shadow(0 0 3px rgba(10,125,44,.35)) !important; }
+:root[data-theme='light'] .hero-type::before { background: radial-gradient(ellipse at center, rgba(10,125,44,.10), transparent 65%); }
+:root[data-theme='light'] .hero-type::after { display: none; }
