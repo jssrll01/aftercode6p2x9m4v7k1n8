@@ -54,7 +54,7 @@ export default function HeroType({
           <g key={li + '-' + ci + '-' + ri} className="ht-b" style={{ animationDelay: delay + 's' }}
             filter={hollow ? undefined : 'url(#' + fid + ')'}>
             {hollow ? (
-              <rect x={x} y={y} width={w} height={h} fill="#031503" stroke={color} strokeWidth="2" />
+              <rect x={x} y={y} width={w} height={h} fill="none" stroke={edgeColor} strokeOpacity="0.7" strokeWidth="2" />
             ) : (
               <>
                 <rect x={x} y={y} width={w} height={h} fill={color} stroke={edgeColor} strokeWidth="1.6" />
