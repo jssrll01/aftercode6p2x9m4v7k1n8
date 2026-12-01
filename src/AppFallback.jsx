@@ -592,7 +592,7 @@ function AppFallback() {
           ) : (
             <div className="empty">
               {fileTree && <span className="logo large" style={{ background: 'none', boxShadow: 'none', overflow: 'hidden' }}><img src="/icon.svg" alt="" style={{ width: '100%', height: '100%', display: 'block', borderRadius: 'inherit' }} /></span>}
-              {fileTree ? <h1>Select a file</h1> : <HeroType text="ZYNX" wrapAt={0} />}
+              {fileTree ? <h1>Select a file</h1> : <HeroType text="AFTERCODEDEV" wrapAt={0} size="min(96vw, 1100px)" />}
               <p>{fileTree
                 ? 'Pick a file in the explorer, or create a new one.'
                 : 'Edit code in your browser, then export your project as a zip.'}</p>
