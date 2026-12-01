@@ -1,7 +1,7 @@
-.hero-type { position: relative; display: flex; justify-content: center; box-sizing: border-box; max-width: 96vw; margin: 4px auto 14px; padding: 20px 14px; isolation: isolate; background: #040a04; border: 1px solid rgba(0,255,0,.28); border-radius: 18px; box-shadow: 0 0 28px rgba(0,255,0,.12); }
-.hero-type::before { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none;
+.hero-type { position: relative; display: flex; justify-content: center; margin: 4px auto 14px; isolation: isolate; }
+.hero-type::before { content: ''; position: absolute; inset: -30px -10%; z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse at center, rgba(0,255,0,.13), transparent 65%); }
-.hero-type::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: multiply;
+.hero-type::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.30) 0 1px, transparent 1px 3px); }
 .hero-type svg { display: block; overflow: visible; }
 .ht-b { transform-box: fill-box; transform-origin: center; }

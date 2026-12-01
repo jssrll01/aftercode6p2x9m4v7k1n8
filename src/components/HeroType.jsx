@@ -17,7 +17,7 @@ function useNarrow(px) {
 export default function HeroType({
   text = 'CODEDEV', segmentThickness = 22, gap = 3, letterSpacing = 12,
   size = 'min(92vw, 640px)', color = '#00ff00', edgeColor = '#008f00',
-  glowIntensity = 1, animation = 'reveal flicker', wrapAt = 720,
+  glowIntensity = 1, animation = 'reveal flicker', wrapAt = 560,
 }) {
   const fid = 'ht' + useId().replace(/:/g, '');
   const narrow = useNarrow(wrapAt);
@@ -54,7 +54,7 @@ export default function HeroType({
           <g key={li + '-' + ci + '-' + ri} className="ht-b" style={{ animationDelay: delay + 's' }}
             filter={hollow ? undefined : 'url(#' + fid + ')'}>
             {hollow ? (
-              <rect x={x} y={y} width={w} height={h} fill="none" stroke={color} strokeOpacity="0.35" strokeWidth="1.5" />
+              <rect x={x} y={y} width={w} height={h} fill="#031503" stroke={color} strokeWidth="2" />
             ) : (
               <>
                 <rect x={x} y={y} width={w} height={h} fill={color} stroke={edgeColor} strokeWidth="1.6" />
