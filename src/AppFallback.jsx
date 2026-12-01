@@ -590,7 +590,7 @@ function AppFallback() {
             </div>
           ) : (
             <div className="empty">
-              <span className="logo large"><Icon name="code" size={34} /></span>
+              <span className="logo large" style={{ background: 'none', boxShadow: 'none', overflow: 'hidden' }}><img src="/icon.svg" alt="" style={{ width: '100%', height: '100%', display: 'block', borderRadius: 'inherit' }} /></span>
               <h1>{fileTree ? 'Select a file' : 'Welcome to AfterCode'}</h1>
               <p>{fileTree
                 ? 'Pick a file in the explorer, or create a new one.'
