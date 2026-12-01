@@ -27,7 +27,7 @@ const Welcome = ({ open, onClose, isSupported }) => {
       <DialogTitle sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Box sx={{ fontSize: 32 }}>👋</Box>
-          <Typography variant="h6">Welcome to CodeStudio IDE</Typography>
+          <Typography variant="h6">Welcome to AfterCode</Typography>
         </Box>
       </DialogTitle>
 

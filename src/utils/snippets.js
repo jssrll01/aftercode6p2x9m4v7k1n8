@@ -1,0 +1,33 @@
+const JS = ['javascript', 'typescript'];
+const s = (label, prefix, languages, lines) => ({ label, prefix, languages, body: lines.join('\n') });
+
+export const SNIPPETS = [
+  s('console.log', 'clg', JS, ["console.log('${1:label}', ${2:value});"]),
+  s('Function', 'fn', JS, ['function ${1:name}(${2:args}) {', '\t$0', '}']),
+  s('Arrow function', 'af', JS, ['const ${1:name} = (${2:args}) => {', '\t$0', '};']),
+  s('Import default', 'imp', JS, ["import ${1:name} from '${2:module}';"]),
+  s('Try / catch', 'try', JS, ['try {', '\t$1', '} catch (${2:error}) {', '\t$0', '}']),
+  s('For of loop', 'forof', JS, ['for (const ${1:item} of ${2:items}) {', '\t$0', '}']),
+  s('Fetch JSON', 'fetchj', JS, ['const res = await fetch(${1:url});', 'if (!res.ok) throw new Error(res.statusText);', 'const ${2:data} = await res.json();']),
+  s('Promise.all', 'pall', JS, ['const [${1:a}, ${2:b}] = await Promise.all([', '\t${3:first},', '\t${4:second},', ']);']),
+  s('setTimeout', 'st', JS, ['setTimeout(() => {', '\t$0', '}, ${1:1000});']),
+  s('Event listener', 'ael', JS, ["${1:element}.addEventListener('${2:click}', (${3:event}) => {", '\t$0', '});']),
+  s('React component', 'rfc', JS, ['const ${1:Component} = ({ ${2:props} }) => {', '\treturn (', '\t\t<div>$0</div>', '\t);', '};', '', 'export default ${1:Component};']),
+  s('useState', 'ust', JS, ['const [${1:value}, set${2:Value}] = useState(${3:initial});']),
+  s('useEffect', 'uef', JS, ['useEffect(() => {', '\t$1', '\treturn () => {', '\t\t$2', '\t};', '}, [$3]);']),
+  s('HTML5 page', 'html5', ['html'], ['<!doctype html>', '<html lang="en">', '<head>', '\t<meta charset="UTF-8" />', '\t<meta name="viewport" content="width=device-width, initial-scale=1.0" />', '\t<title>${1:Document}</title>', '</head>', '<body>', '\t$0', '</body>', '</html>']),
+  s('Link stylesheet', 'linkcss', ['html'], ['<link rel="stylesheet" href="${1:style.css}" />']),
+  s('Script tag', 'scr', ['html'], ['<script src="${1:app.js}"></script>']),
+  s('Unordered list', 'ul', ['html'], ['<ul>', '\t<li>${1:item}</li>', '\t<li>${2:item}</li>', '</ul>']),
+  s('Form', 'form', ['html'], ['<form action="${1:#}" method="${2:post}">', '\t<label for="${3:name}">${4:Label}</label>', '\t<input id="${3:name}" name="${3:name}" type="${5:text}" />', '\t<button type="submit">${6:Send}</button>', '</form>']),
+  s('Flex center', 'flexc', ['css'], ['display: flex;', 'align-items: center;', 'justify-content: center;']),
+  s('Grid columns', 'grid', ['css'], ['display: grid;', 'grid-template-columns: repeat(${1:3}, 1fr);', 'gap: ${2:16px};']),
+  s('Media query', 'mq', ['css'], ['@media (max-width: ${1:760px}) {', '\t$0', '}']),
+  s('CSS variable', 'var', ['css'], ['var(--${1:name})']),
+  s('Function', 'def', ['python'], ['def ${1:name}(${2:args}):', '\t${0:pass}']),
+  s('Class', 'class', ['python'], ['class ${1:Name}:', '\tdef __init__(self${2:, args}):', '\t\t$0']),
+  s('Main guard', 'main', ['python'], ["if __name__ == '__main__':", '\t${0:main()}']),
+  s('Try / except', 'tryp', ['python'], ['try:', '\t$1', 'except ${2:Exception} as ${3:e}:', '\t${0:raise}']),
+  s('Read file', 'readf', ['python'], ["with open(${1:path}, encoding='utf-8') as f:", '\t${2:data} = f.read()']),
+  s('List comprehension', 'lc', ['python'], ['[${1:x} for ${1:x} in ${2:items} if ${3:True}]']),
+];

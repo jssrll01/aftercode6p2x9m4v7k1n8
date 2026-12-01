@@ -1,0 +1,297 @@
+import { useRef, useState } from 'react';
+import Panel, { miniBtn } from './Panel.jsx';
+
+const box = {
+  background: 'rgba(255,255,255,.08)', color: 'inherit', border: '1px solid rgba(255,255,255,.22)',
+  borderRadius: 6, padding: 8, fontSize: 12, width: '100%', boxSizing: 'border-box',
+  fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
+};
+
+const sortKeys = (v) =>
+  Array.isArray(v) ? v.map(sortKeys)
+  : v && typeof v === 'object'
+    ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])]))
+    : v;
+
+function jsonError(text, e) {
+  const m = /position (\d+)/.exec(e.message);
+  if (!m) return e.message;
+  const before = text.slice(0, Number(m[1]));
+  const line = before.split('\n').length;
+  const col = before.length - before.lastIndexOf('\n');
+  return `${e.message} (line ${line}, col ${col})`;
+}
+
+function formatXml(xml, indent) {
+  const tokens = xml.trim().replace(/>\s*</g, '>\n<').split('\n');
+  let depth = 0;
+  return tokens.map((t) => {
+    if (/^<\//.test(t)) depth = Math.max(0, depth - 1);
+    const out = indent.repeat(depth) + t;
+    if (/^<[^!?/][^>]*>$/.test(t) && !/\/>$/.test(t)) depth++;
+    return out;
+  }).join('\n');
+}
+
+function checkXml(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const err = doc.getElementsByTagName('parsererror')[0];
+  return err ? err.textContent.split('\n')[0] : null;
+}
+
+/* ---------- Markdown (small, safe renderer: HTML is escaped first) ---------- */
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function inline(s) {
+  s = esc(s);
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s"]+|mailto:[^)\s"]+)\)/g,
+    '<a href="$2" target="_blank" rel="noreferrer noopener">$1</a>');
+  return s;
+}
+
+function renderMd(src) {
+  const out = []; let para = []; let list = null; let code = null;
+  const flushP = () => { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
+  const flushL = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const line of src.split('\n')) {
+    if (code !== null) {
+      if (/^```/.test(line)) { out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>'); code = null; }
+      else code.push(line);
+      continue;
+    }
+    if (/^```/.test(line)) { flushP(); flushL(); code = []; continue; }
+    let m;
+    if ((m = /^(#{1,6})\s+(.*)$/.exec(line))) { flushP(); flushL(); out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); continue; }
+    if (/^\s*([-*_])\1\1+\s*$/.test(line)) { flushP(); flushL(); out.push('<hr/>'); continue; }
+    if ((m = /^\s*>\s?(.*)$/.exec(line))) { flushP(); flushL(); out.push('<blockquote>' + inline(m[1]) + '</blockquote>'); continue; }
+    if ((m = /^\s*([-*+]|\d+\.)\s+(.*)$/.exec(line))) {
+      flushP();
+      const t = /\d/.test(m[1]) ? 'ol' : 'ul';
+      if (list !== t) { flushL(); out.push(`<${t}>`); list = t; }
+      out.push('<li>' + inline(m[2]) + '</li>');
+      continue;
+    }
+    if (!line.trim()) { flushP(); flushL(); continue; }
+    flushL(); para.push(line.trim());
+  }
+  if (code !== null) out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>');
+  flushP(); flushL();
+  return out.join('\n');
+}
+
+const mdCss = `
+.md-prev{padding:8px 10px;border-radius:6px;background:rgba(255,255,255,.05);overflow:auto;line-height:1.5;font-size:13px}
+.md-prev h1,.md-prev h2,.md-prev h3{margin:.6em 0 .3em}
+.md-prev code{background:rgba(255,255,255,.12);padding:1px 4px;border-radius:4px;font-size:12px}
+.md-prev pre{background:#111;padding:8px;border-radius:6px;overflow:auto}
+.md-prev pre code{background:none;padding:0}
+.md-prev blockquote{margin:6px 0;padding-left:10px;border-left:3px solid rgba(255,255,255,.35);opacity:.85}
+.md-prev a{color:#8ab4ff}
+.md-prev hr{border:0;border-top:1px solid rgba(255,255,255,.25)}
+`;
+
+/* ---------- Base64 (UTF-8 safe) ---------- */
+function b64enc(s, urlSafe) {
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  let r = btoa(bin);
+  if (urlSafe) r = r.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return r;
+}
+function b64dec(s) {
+  let t = s.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  while (t.length % 4) t += '=';
+  const bin = atob(t);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+const TABS = [['json', 'JSON'], ['yaml', 'YAML'], ['xml', 'XML'], ['mde', 'MD edit'], ['mdp', 'MD preview'], ['rx', 'Regex'], ['b64', 'Base64']];
+
+export default function ToolsPanel({ onClose, getText, onApply }) {
+  const [tab, setTab] = useState('json');
+  const [text, setText] = useState('');
+  const [indent, setIndent] = useState('2');
+  const [status, setStatus] = useState(null);
+  const [pat, setPat] = useState('');
+  const [flags, setFlags] = useState('g');
+  const [repl, setRepl] = useState('');
+  const [matches, setMatches] = useState(null);
+  const [urlSafe, setUrlSafe] = useState(false);
+  const ta = useRef(null);
+
+  const ind = indent === 'tab' ? '\t' : ' '.repeat(Number(indent));
+  const ok = (msg) => setStatus({ ok: true, msg });
+  const bad = (msg) => setStatus({ ok: false, msg });
+
+  const jsonRun = (mode) => {
+    try {
+      let v = JSON.parse(text);
+      if (mode === 'validate') return ok('Valid JSON');
+      if (mode === 'sort') v = sortKeys(v);
+      setText(mode === 'minify' ? JSON.stringify(v) : JSON.stringify(v, null, ind));
+      ok('Done');
+    } catch (e) { bad(jsonError(text, e)); }
+  };
+
+  const yamlRun = async (toJson) => {
+    try {
+      const yaml = await import('js-yaml');
+      const docs = yaml.loadAll(text);
+      if (toJson) setText(JSON.stringify(docs.length === 1 ? docs[0] : docs, null, ind));
+      ok(`Valid YAML (${docs.length} document${docs.length === 1 ? '' : 's'})`);
+    } catch (e) {
+      const l = e.mark ? ` (line ${e.mark.line + 1}, col ${e.mark.column + 1})` : '';
+      bad((e.reason || e.message) + l);
+    }
+  };
+
+  const xmlRun = (mode) => {
+    const e = checkXml(text);
+    if (e) return bad(e);
+    if (mode === 'validate') return ok('Valid XML');
+    setText(mode === 'minify' ? text.trim().replace(/>\s+</g, '><') : formatXml(text, ind));
+    ok('Done');
+  };
+
+  /* markdown helpers */
+  const wrap = (a, b = a) => {
+    const el = ta.current; if (!el) return;
+    const s = el.selectionStart, e = el.selectionEnd;
+    setText(text.slice(0, s) + a + text.slice(s, e) + b + text.slice(e));
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(s + a.length, e + a.length); });
+  };
+  const prefix = (p) => {
+    const el = ta.current; if (!el) return;
+    const s = el.selectionStart, e = el.selectionEnd;
+    const start = text.lastIndexOf('\n', s - 1) + 1;
+    const block = text.slice(start, e).split('\n').map((l) => p + l).join('\n');
+    setText(text.slice(0, start) + block + text.slice(e));
+    requestAnimationFrame(() => el.focus());
+  };
+
+  /* regex */
+  const runRegex = () => {
+    try {
+      const f = flags.includes('g') ? flags : flags + 'g';
+      const re = new RegExp(pat, f);
+      const ms = [];
+      for (const m of text.matchAll(re)) {
+        ms.push({ i: m.index, t: m[0], g: m.slice(1) });
+        if (ms.length >= 200) break;
+      }
+      setMatches(ms);
+      ok(`${ms.length}${ms.length >= 200 ? '+' : ''} match${ms.length === 1 ? '' : 'es'}`);
+    } catch (e) { setMatches(null); bad(e.message); }
+  };
+  const runReplace = () => {
+    try {
+      const f = flags.includes('g') ? flags : flags + 'g';
+      setText(text.replace(new RegExp(pat, f), repl));
+      ok('Replaced');
+    } catch (e) { bad(e.message); }
+  };
+
+  /* base64 */
+  const encode = () => { try { setText(b64enc(text, urlSafe)); ok('Encoded'); } catch (e) { bad(e.message); } };
+  const decode = () => { try { setText(b64dec(text)); ok('Decoded'); } catch { bad('Not valid Base64 / UTF-8 text'); } };
+
+  const tabBtn = ([k, label]) => (
+    <button key={k} style={{ ...miniBtn, opacity: tab === k ? 1 : 0.55 }}
+      onClick={() => { setTab(k); setStatus(null); }}>{label}</button>
+  );
+  const row = { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' };
+
+  return (
+    <Panel
+      id="tools" title="Tools" onClose={onClose} minW={260} minH={320}
+      defaultRect={() => {
+        const w = Math.min(400, window.innerWidth - 12);
+        return { x: window.innerWidth - w - 6, y: 70, w, h: 500 };
+      }}
+    >
+      <style>{mdCss}</style>
+      <div style={{ padding: 12, display: 'grid', gap: 8, overflow: 'auto', fontSize: 13, alignContent: 'start' }}>
+        <div style={row}>{TABS.map(tabBtn)}</div>
+
+        {tab === 'mdp'
+          ? <div className="md-prev" style={{ minHeight: 170, maxHeight: 260 }} dangerouslySetInnerHTML={{ __html: renderMd(text) || '<em>Nothing to preview</em>' }} />
+          : <textarea ref={ta} style={{ ...box, height: 170, resize: 'vertical' }} value={text} spellCheck={false}
+              placeholder="Paste here, or tap Load" onChange={(e) => setText(e.target.value)} />}
+
+        <div style={row}>
+          {getText && <button style={miniBtn} onClick={() => { setText(getText() || ''); setStatus(null); }}>Load</button>}
+          {onApply && <button style={miniBtn} onClick={() => { onApply(text); ok('Applied to editor'); }}>Apply</button>}
+          <select style={{ ...box, width: 'auto', padding: 4 }} value={indent} onChange={(e) => setIndent(e.target.value)}>
+            <option value="2">2 spaces</option><option value="4">4 spaces</option><option value="tab">Tab</option>
+          </select>
+        </div>
+
+        <div style={row}>
+          {tab === 'json' && <>
+            <button style={miniBtn} onClick={() => jsonRun('format')}>Format</button>
+            <button style={miniBtn} onClick={() => jsonRun('minify')}>Minify</button>
+            <button style={miniBtn} onClick={() => jsonRun('sort')}>Sort keys</button>
+            <button style={miniBtn} onClick={() => jsonRun('validate')}>Validate</button>
+          </>}
+          {tab === 'yaml' && <>
+            <button style={miniBtn} onClick={() => yamlRun(false)}>Validate</button>
+            <button style={miniBtn} onClick={() => yamlRun(true)}>To JSON</button>
+          </>}
+          {tab === 'xml' && <>
+            <button style={miniBtn} onClick={() => xmlRun('format')}>Format</button>
+            <button style={miniBtn} onClick={() => xmlRun('minify')}>Minify</button>
+            <button style={miniBtn} onClick={() => xmlRun('validate')}>Validate</button>
+          </>}
+          {tab === 'mde' && <>
+            <button style={miniBtn} onClick={() => wrap('**')}>B</button>
+            <button style={miniBtn} onClick={() => wrap('*')}>I</button>
+            <button style={miniBtn} onClick={() => wrap('`')}>Code</button>
+            <button style={miniBtn} onClick={() => wrap('[', '](https://)')}>Link</button>
+            <button style={miniBtn} onClick={() => prefix('# ')}>H1</button>
+            <button style={miniBtn} onClick={() => prefix('## ')}>H2</button>
+            <button style={miniBtn} onClick={() => prefix('- ')}>List</button>
+            <button style={miniBtn} onClick={() => prefix('> ')}>Quote</button>
+            <button style={miniBtn} onClick={() => wrap('\n```\n', '\n```\n')}>Block</button>
+            <button style={miniBtn} onClick={() => setTab('mdp')}>Preview</button>
+          </>}
+          {tab === 'mdp' && <button style={miniBtn} onClick={() => setTab('mde')}>Edit</button>}
+          {tab === 'b64' && <>
+            <button style={miniBtn} onClick={encode}>Encode</button>
+            <button style={miniBtn} onClick={decode}>Decode</button>
+            <label style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+              <input type="checkbox" checked={urlSafe} onChange={(e) => setUrlSafe(e.target.checked)} /> URL-safe
+            </label>
+          </>}
+        </div>
+
+        {tab === 'rx' && (
+          <div style={{ display: 'grid', gap: 6 }}>
+            <div style={row}>
+              <input style={{ ...box, flex: 1, minWidth: 120 }} placeholder="Pattern, e.g. (\d+)-(\w+)" value={pat}
+                onChange={(e) => setPat(e.target.value)} />
+              <input style={{ ...box, width: 56 }} placeholder="flags" value={flags}
+                onChange={(e) => setFlags(e.target.value.replace(/[^dgimsuvy]/g, ''))} />
+            </div>
+            <input style={box} placeholder="Replace with (use $1, $2)" value={repl} onChange={(e) => setRepl(e.target.value)} />
+            <div style={row}>
+              <button style={miniBtn} onClick={runRegex}>Test</button>
+              <button style={miniBtn} onClick={runReplace}>Replace all</button>
+            </div>
+            {matches && matches.length > 0 && (
+              <pre style={{ ...box, margin: 0, maxHeight: 140, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
+                {matches.map((m, n) => `#${n + 1} @${m.i}  "${m.t}"${m.g.length ? '  [' + m.g.map((x) => x ?? 'undefined').join(', ') + ']' : ''}`).join('\n')}
+              </pre>
+            )}
+          </div>
+        )}
+
+        {status && <div style={{ color: status.ok ? '#6fdc8c' : '#ff7b7b', wordBreak: 'break-word' }}>{status.msg}</div>}
+      </div>
+    </Panel>
+  );
+}

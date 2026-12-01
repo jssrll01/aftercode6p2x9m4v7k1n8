@@ -1,0 +1,276 @@
+import { useState, useEffect, useRef } from 'react';
+import JSZip from 'jszip';
+import FileExplorer from './components/FileExplorer';
+import TabBar from './components/TabBar';
+import Editor from './components/Editor';
+import Icon from './components/Icon';
+import { useThemeMode } from './contexts/ThemeContext';
+import {
+  openDirectoryFallback,
+  buildFileTreeFromFiles,
+  readFileContentFallback,
+  downloadFile,
+  getFileExtension,
+  getLanguageFromExtension,
+} from './utils/fallbackFileSystem';
+
+const isSmall = () => window.matchMedia('(max-width: 760px)').matches;
+
+const sortNodes = (a, b) =>
+  a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'directory' ? -1 : 1;
+
+const addNode = (tree, parentPath, node) => {
+  if (tree.type !== 'directory') return tree;
+  if (tree.path === parentPath) return { ...tree, children: [...tree.children, node].sort(sortNodes) };
+  return { ...tree, children: tree.children.map((c) => addNode(c, parentPath, node)) };
+};
+
+const removeNode = (tree, path) => {
+  if (!tree.children) return tree;
+  return { ...tree, children: tree.children.filter((c) => c.path !== path).map((c) => removeNode(c, path)) };
+};
+
+const ToolButton = ({ icon, label, primary, ...props }) => (
+  <button className={`btn ${primary ? 'primary' : ''}`} title={label} aria-label={label} {...props}>
+    <Icon name={icon} />
+    <span className="btn-label">{label}</span>
+  </button>
+);
+
+function AppFallback() {
+  const { mode, toggleTheme } = useThemeMode();
+  const [fileTree, setFileTree] = useState(null);
+  const [projectName, setProjectName] = useState('');
+  const [openFiles, setOpenFiles] = useState([]);
+  const [activePath, setActivePath] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(() => !isSmall());
+  const [unsaved, setUnsaved] = useState(false);
+  const edits = useRef(new Map()); // keeps edited text after a tab is closed
+
+  const activeFile = openFiles.find((f) => f.path === activePath) || null;
+  const notify = (message, type = 'success') => setToast({ message, type });
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  const canReplace = () =>
+    !unsaved || window.confirm('Discard changes you have not downloaded as a zip?');
+
+  const loadProject = (tree, name) => {
+    edits.current.clear();
+    setFileTree(tree);
+    setProjectName(name);
+    setOpenFiles([]);
+    setActivePath(null);
+    setUnsaved(false);
+    setSidebarOpen(true);
+  };
+
+  const handleNewProject = () => {
+    if (!canReplace()) return;
+    const name = window.prompt('Enter project name:', 'my-project')?.trim();
+    if (!name) return;
+    loadProject({ name, type: 'directory', path: '', children: [], isVirtual: true }, name);
+    notify(`Created project: ${name}`);
+  };
+
+  const handleOpenFolder = async () => {
+    if (!canReplace()) return;
+    try {
+      const files = await openDirectoryFallback();
+      if (!files?.length) return;
+      const name = files[0].webkitRelativePath.split('/')[0] || 'project';
+      loadProject(buildFileTreeFromFiles(files), name);
+      notify(`Loaded ${files.length} files`);
+    } catch (error) {
+      notify(`Error: ${error.message}`, 'error');
+    }
+  };
+
+  const handleFileOperation = (operation, node, value) => {
+    if (operation === 'delete') {
+      if (!window.confirm(`Delete ${node.name}?`)) return;
+      const gone = (p) => p === node.path || p.startsWith(`${node.path}/`);
+      [...edits.current.keys()].filter(gone).forEach((p) => edits.current.delete(p));
+      const remaining = openFiles.filter((f) => !gone(f.path));
+      setOpenFiles(remaining);
+      if (activePath && gone(activePath)) setActivePath(remaining.at(-1)?.path ?? null);
+      setFileTree(removeNode(fileTree, node.path));
+    } else {
+      if (/[\\/]/.test(value) || value === '.' || value === '..') {
+        return notify('Names cannot contain slashes or be dots', 'error');
+      }
+      if (node.children.some((c) => c.name === value)) {
+        return notify(`${value} already exists`, 'error');
+      }
+      const path = node.path ? `${node.path}/${value}` : value;
+      const item = operation === 'newFile'
+        ? { name: value, type: 'file', path, isVirtual: true, content: '' }
+        : { name: value, type: 'directory', path, isVirtual: true, children: [] };
+      setFileTree(addNode(fileTree, node.path, item));
+    }
+    setUnsaved(true);
+    notify(operation === 'delete' ? `Deleted: ${node.name}` : `Created: ${value}`);
+  };
+
+  const readNode = async (node) => {
+    if (edits.current.has(node.path)) return edits.current.get(node.path);
+    return node.isVirtual ? node.content || '' : readFileContentFallback(node);
+  };
+
+  const handleFileClick = async (node) => {
+    if (isSmall()) setSidebarOpen(false);
+    if (!openFiles.some((f) => f.path === node.path)) {
+      const content = await readNode(node);
+      const original = node.isVirtual ? node.content || '' : await readFileContentFallback(node);
+      const file = {
+        ...node,
+        content,
+        originalContent: original,
+        modified: content !== original,
+        language: getLanguageFromExtension(getFileExtension(node.name)),
+      };
+      setOpenFiles((files) => (files.some((f) => f.path === file.path) ? files : [...files, file]));
+    }
+    setActivePath(node.path);
+  };
+
+  const handleCodeChange = (content) => {
+    edits.current.set(activePath, content);
+    setOpenFiles((files) => files.map((f) =>
+      f.path === activePath ? { ...f, content, modified: content !== f.originalContent } : f));
+    setUnsaved(true);
+  };
+
+  const handleTabClose = (file) => {
+    const remaining = openFiles.filter((f) => f.path !== file.path);
+    setOpenFiles(remaining);
+    if (activePath === file.path) setActivePath(remaining.at(-1)?.path ?? null);
+  };
+
+  const handleDownload = () => {
+    downloadFile(activeFile.content, activeFile.name);
+    notify(`Downloaded: ${activeFile.name}`);
+  };
+
+  const handleDownloadAll = async () => {
+    try {
+      const zip = new JSZip();
+      const add = async (node, parent) => {
+        const path = parent ? `${parent}/${node.name}` : node.name;
+        if (node.type === 'file') {
+          const edited = edits.current.get(node.path);
+          zip.file(path, edited ?? (node.isVirtual ? node.content || '' : node.file));
+        } else {
+          zip.folder(path);
+          for (const child of node.children) await add(child, path);
+        }
+      };
+      for (const child of fileTree.children) await add(child, '');
+      const url = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${projectName || 'project'}-${Date.now()}.zip`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setUnsaved(false);
+      notify('Downloaded project as zip');
+    } catch (error) {
+      notify(`Error creating zip: ${error.message}`, 'error');
+    }
+  };
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        {fileTree && (
+          <button className="icon-btn" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle explorer">
+            <Icon name="menu" />
+          </button>
+        )}
+        <div className="brand">
+          <span className="logo"><Icon name="code" /></span>
+          <span className="brand-name">AfterCode</span>
+        </div>
+        <div className="toolbar">
+          <ToolButton icon="newFolder" label="New" onClick={handleNewProject} />
+          <ToolButton icon="upload" label="Upload" onClick={handleOpenFolder} />
+          <ToolButton icon="download" label="File" onClick={handleDownload} disabled={!activeFile} />
+          <ToolButton icon="zip" label="Export zip" primary onClick={handleDownloadAll} disabled={!fileTree} />
+          <button className="icon-btn" onClick={toggleTheme} aria-label="Toggle theme">
+            <Icon name={mode === 'dark' ? 'sun' : 'moon'} />
+          </button>
+        </div>
+      </header>
+
+      <div className="workspace">
+        {fileTree && (
+          <>
+            <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+              <FileExplorer fileTree={fileTree} projectName={projectName} activePath={activePath}
+                onFileClick={handleFileClick} onFileOperation={handleFileOperation} />
+            </aside>
+            {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} />}
+          </>
+        )}
+        <main className="main">
+          <TabBar openFiles={openFiles} activeFile={activeFile}
+            onTabClick={(f) => setActivePath(f.path)} onTabClose={handleTabClose} />
+          {activeFile ? (
+            <div className="editor">
+              <Editor path={activeFile.path} code={activeFile.content}
+                language={activeFile.language} onChange={handleCodeChange} />
+            </div>
+          ) : (
+            <div className="empty">
+              <span className="logo large"><Icon name="code" size={34} /></span>
+              <h1>{fileTree ? 'Select a file' : 'Welcome to AfterCode'}</h1>
+              <p>{fileTree
+                ? 'Pick a file in the explorer, or create a new one.'
+                : 'Edit code in your browser, then export your project as a zip.'}</p>
+              <div className="empty-actions">
+                {fileTree ? (
+                  <button className="btn primary" onClick={() => setSidebarOpen(true)}>Show explorer</button>
+                ) : (
+                  <>
+                    <button className="btn primary" onClick={handleNewProject}>
+                      <Icon name="newFolder" />New project
+                    </button>
+                    <button className="btn" onClick={handleOpenFolder}>
+                      <Icon name="upload" />Upload folder
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      <footer className="statusbar">
+        <span>{unsaved ? 'Not exported' : 'Ready'}</span>
+        <span className="status-path">{activeFile?.path}</span>
+        {activeFile && <span>{activeFile.content.split('\n').length} lines</span>}
+        {activeFile && <span>{activeFile.language}</span>}
+      </footer>
+
+      {toast && <div className={`toast ${toast.type}`} role="status">{toast.message}</div>}
+    </div>
+  );
+}
+
+export default AppFallback;

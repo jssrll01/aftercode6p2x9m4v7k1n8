@@ -1,40 +1,16 @@
 {
-  "name": "@abhiarvension/codestudio-ide",
+  "name": "aftercode",
   "version": "1.0.2",
-  "description": "Browser-based VS Code-like IDE with Monaco Editor, React, and Material-UI. Features virtual file system, dark/light themes, and project export.",
+  "description": "Lightweight browser workspace with code editing, virtual files, theme switching, and archive export.",
   "type": "module",
   "main": "./dist/index.html",
   "files": [
     "dist",
-    "README.md",
-    "LICENSE"
+    "README.md"
   ],
   "keywords": [
-    "code-editor",
-    "ide",
-    "monaco-editor",
-    "react",
-    "vite",
-    "material-ui",
-    "browser-ide",
-    "code-sandbox",
-    "online-editor",
-    "javascript",
-    "python",
-    "syntax-highlighting",
-    "file-system",
-    "virtual-fs"
+    "aftercode"
   ],
-  "author": "AbhiArvension",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/AbhiArvension/codestudio-ide.git"
-  },
-  "bugs": {
-    "url": "https://github.com/AbhiArvension/codestudio-ide/issues"
-  },
-  "homepage": "https://github.com/AbhiArvension/codestudio-ide#readme",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -48,9 +24,11 @@
     "@monaco-editor/react": "^4.7.0",
     "@mui/icons-material": "^7.3.4",
     "@mui/material": "^7.3.4",
+    "js-yaml": "^5.5.0",
     "jszip": "^3.10.1",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "sql-formatter": "^15.10.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",

@@ -28,7 +28,7 @@ const TitleBar = ({ onOpenFolder, onDownload, hasOpenFiles }) => {
             color: 'text.primary',
           }}
         >
-          CodeStudio IDE
+          AfterCode
         </Typography>
       </Box>
 

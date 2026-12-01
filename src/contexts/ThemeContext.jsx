@@ -1,40 +1,14 @@
-import { createContext, useState, useMemo, useContext } from 'react';
-import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles';
-import { CssBaseline } from '@mui/material';
-import { darkTheme, lightTheme } from '../theme/theme';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 const ThemeContext = createContext();
 
-export const useThemeMode = () => {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error('useThemeMode must be used within ThemeProvider');
-  }
-  return context;
-};
+export const useThemeMode = () => useContext(ThemeContext);
 
 export const ThemeProvider = ({ children }) => {
   const [mode, setMode] = useState('dark');
-
-  const theme = useMemo(() => {
-    return mode === 'dark' ? darkTheme : lightTheme;
+  useEffect(() => {
+    document.documentElement.dataset.theme = mode;
   }, [mode]);
-
-  const toggleTheme = () => {
-    setMode((prevMode) => (prevMode === 'dark' ? 'light' : 'dark'));
-  };
-
-  const value = {
-    mode,
-    toggleTheme,
-  };
-
-  return (
-    <ThemeContext.Provider value={value}>
-      <MuiThemeProvider theme={theme}>
-        <CssBaseline />
-        {children}
-      </MuiThemeProvider>
-    </ThemeContext.Provider>
-  );
+  const toggleTheme = () => setMode((m) => (m === 'dark' ? 'light' : 'dark'));
+  return <ThemeContext.Provider value={{ mode, toggleTheme }}>{children}</ThemeContext.Provider>;
 };
